@@ -55,7 +55,8 @@ Flags:
 Environment:
   APPLE_MEDIA_USER_TOKEN    media-user-token cookie from a signed-in music.apple.com (skips sign-in)
   APPLE_ID, APPLE_PASSWORD  Apple ID credentials used by --no-browser sign-in
-  WIDEVINE_DEVICE           path to a pywidevine .wvd Widevine L3 device file (required)
+  WIDEVINE_DEVICE           optional: path to a .wvd Widevine L3 device file to use instead
+                            of the built-in public device
 
 On first run with no token, the default browser opens Apple's sign-in page.
 The resulting token is cached in the session file for next time.
@@ -141,11 +142,7 @@ func run(logger *zap.Logger, args []string) error {
 		return errors.New("--delay must not be negative")
 	}
 
-	devPath := strings.TrimSpace(os.Getenv("WIDEVINE_DEVICE"))
-	if devPath == "" {
-		return errors.New("WIDEVINE_DEVICE is not set: point it at a Widevine .wvd device file, for example downloadlib/testdata/default.wvd")
-	}
-	dev, err := downloadlib.LoadDevice(devPath)
+	dev, err := widevineDevice()
 	if err != nil {
 		return err
 	}
@@ -237,6 +234,16 @@ func run(logger *zap.Logger, args []string) error {
 		os.Exit(1)
 	}
 	return nil
+}
+
+// widevineDevice loads the device named by WIDEVINE_DEVICE, or the built-in
+// public L3 device when the variable is unset.
+func widevineDevice() (*downloadlib.Device, error) {
+	path := strings.TrimSpace(os.Getenv("WIDEVINE_DEVICE"))
+	if path == "" {
+		return downloadlib.DefaultDevice()
+	}
+	return downloadlib.LoadDevice(path)
 }
 
 func songLabel(s *downloadlib.Song) string {

@@ -37,24 +37,21 @@ type AppleDownloader struct {
 	bytes atomic.Int64
 }
 
-// OpenApple prepares the real downloader. It loads the Widevine device from
-// WIDEVINE_DEVICE, checks that mp4decrypt is installed, creates dir, and finds
-// a signed-in Apple Music session: the APPLE_MEDIA_USER_TOKEN environment
-// variable first, then the session saved at sessionPath by `appledl login`.
-// When neither yields a session Apple accepts, the returned error wraps
-// ErrUnauthenticated.
+// OpenApple prepares the real downloader. It loads the Widevine device
+// (WIDEVINE_DEVICE when set, otherwise the built-in default device), checks
+// that mp4decrypt is installed, creates dir, and finds a signed-in Apple
+// Music session: the APPLE_MEDIA_USER_TOKEN environment variable first, then
+// the session saved at sessionPath by `appledl login`. When neither yields a
+// session Apple accepts, the returned error wraps ErrUnauthenticated.
 func OpenApple(ctx context.Context, log *zap.Logger, dir, sessionPath string) (*AppleDownloader, error) {
 	if log == nil {
 		log = zap.NewNop()
 	}
-	devPath := strings.TrimSpace(os.Getenv(envWidevineDevice))
-	if devPath == "" {
-		return nil, fmt.Errorf("%s is not set: point it at a Widevine .wvd device file, for example downloadlib/testdata/default.wvd", envWidevineDevice)
-	}
-	dev, err := downloadlib.LoadDevice(devPath)
+	dev, err := widevineDevice()
 	if err != nil {
 		return nil, err
 	}
+	log.Debug("loaded Widevine device", zap.String("source", deviceSource()), zap.Int("client_id_bytes", len(dev.ClientID)))
 	if _, err := exec.LookPath("mp4decrypt"); err != nil {
 		return nil, errors.New("mp4decrypt not found in PATH: install Bento4, for example with `brew install bento4`")
 	}
@@ -102,6 +99,32 @@ func (a *AppleDownloader) DownloadFile(ctx context.Context, s model.Song) (strin
 
 // Bytes reports the total size of the files downloaded so far.
 func (a *AppleDownloader) Bytes() int64 { return a.bytes.Load() }
+
+// deviceSource names where the Widevine device came from, for logs.
+func deviceSource() string {
+	if path := strings.TrimSpace(os.Getenv(envWidevineDevice)); path != "" {
+		return path
+	}
+	return "built-in default"
+}
+
+// widevineDevice loads the device named by WIDEVINE_DEVICE, or the built-in
+// public L3 device when the variable is unset.
+func widevineDevice() (*downloadlib.Device, error) {
+	path := strings.TrimSpace(os.Getenv(envWidevineDevice))
+	if path == "" {
+		dev, err := downloadlib.DefaultDevice()
+		if err != nil {
+			return nil, fmt.Errorf("load built-in Widevine device: %w", err)
+		}
+		return dev, nil
+	}
+	dev, err := downloadlib.LoadDevice(path)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", envWidevineDevice, err)
+	}
+	return dev, nil
+}
 
 // appleToken is a stored media-user-token and where it came from.
 type appleToken struct {

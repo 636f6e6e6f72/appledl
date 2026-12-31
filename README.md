@@ -9,8 +9,8 @@ Download Apple Music songs, albums and playlists as full-length audio (`.m4a`, o
 - Go 1.24+ to build. macOS is the tested platform; Linux is untested.
 - [Bento4](https://www.bento4.com/)'s `mp4decrypt` on `PATH` (`brew install bento4`).
 - `ffmpeg` with `libmp3lame` on `PATH` (`brew install ffmpeg`) for `--output-format mp3`.
-- A Widevine `.wvd` device file, referenced by `WIDEVINE_DEVICE` (see [Widevine device](#widevine-device)).
-- An active Apple Music subscription for real downloads. Resolving titles and playlists needs no account. A test device ships in `downloadlib/testdata/default.wvd`, so a quick try only needs `WIDEVINE_DEVICE=$PWD/downloadlib/testdata/default.wvd`.
+- An active Apple Music subscription for real downloads. Resolving titles and playlists needs no account.
+- No Widevine device file is needed: a public Android L3 test device is built into the binary. Set `WIDEVINE_DEVICE=/path/to/device.wvd` to use your own ([Widevine device](#widevine-device)).
 
 ## Install
 
@@ -28,26 +28,20 @@ git clone https://github.com/636f6e6e6f72/appledl && cd appledl
 make build            # builds ./appledl and ./musicdl
 ```
 
-The example below assumes you are in the repository directory after `make build`, so `downloadlib/testdata/default.wvd` (a test device) is available.
+The example below assumes you are in the repository directory after `make build` (an installed `appledl` works the same from anywhere).
 
 ## Example: one song, start to finish
 
 This is the whole flow on a fresh machine. It downloads "Man I Need" by Olivia Dean.
 
-**1. Point at a Widevine device.** For a quick try, use the test device that ships in the repo:
-
-```sh
-$ export WIDEVINE_DEVICE=$PWD/downloadlib/testdata/default.wvd
-```
-
-**2. Run `appledl` with the song link.** No session is saved yet, so it stops and tells you to sign in:
+**1. Run `appledl` with the song link.** No session is saved yet, so it stops and tells you to sign in:
 
 ```sh
 $ ./appledl "https://music.apple.com/us/album/man-i-need/1817609404?i=1817609509"
 appledl: unauthenticated: no saved Apple Music session, run `appledl login` to sign in
 ```
 
-**3. Log in once.** This opens your default browser. Sign in with your Apple ID and approve the two-factor prompt; when Apple sends you back, the browser tab says "Signed in. You can close this tab and return to Terminal."
+**2. Log in once.** This opens your default browser. Sign in with your Apple ID and approve the two-factor prompt; when Apple sends you back, the browser tab says "Signed in. You can close this tab and return to Terminal."
 
 ```sh
 $ ./appledl login
@@ -58,7 +52,7 @@ Logged in to Apple Music (storefront US).
 Session saved to /Users/you/Library/Application Support/appledl/session.json
 ```
 
-**4. Run the same download command again.** Now it downloads the full song and writes the file into the current directory:
+**3. Run the same download command again.** Now it downloads the full song and writes the file into the current directory:
 
 ```sh
 $ ./appledl "https://music.apple.com/us/album/man-i-need/1817609404?i=1817609509"
@@ -82,7 +76,7 @@ $ ls -lh "Olivia Dean - Man I Need.m4a"
 -rw-r--r--@ 1 you  staff  5.6M Dec 31 14:30 Olivia Dean - Man I Need.m4a
 ```
 
-**5. Want an MP3 instead?** Add `--output-format mp3` (and `--out` to pick the folder):
+**4. Want an MP3 instead?** Add `--output-format mp3` (and `--out` to pick the folder):
 
 ```sh
 $ ./appledl --output-format mp3 --out ./music "https://music.apple.com/us/album/man-i-need/1817609404?i=1817609509"
@@ -160,23 +154,25 @@ Diagnostics use [zap](https://github.com/uber-go/zap) on stderr:
 - **What is stored on disk.** `appledl login` and `musicdl login` write the token to `~/Library/Application Support/appledl/session.json` with mode `0600` (directory `0700`); `--session PATH` puts it elsewhere. Nothing is written into the repository or the output folder except the audio files. Delete that file to sign out.
 - **Browser sign-in.** `appledl login` runs a small web server bound to `127.0.0.1` on a random port, alive only while you sign in. The browser visits Apple's real sign-in pages (`authorize.music.apple.com` → `activate.apple.com` → `idmsa.apple.com`); Apple redirects back with the token in the URL fragment, and the local page posts it to the local server. No password ever passes through `appledl`.
 - **Apple ID password.** Only `musicdl login --no-browser` (or `APPLE_ID` / `APPLE_PASSWORD` in the environment) uses one. It is posted once to `idmsa.apple.com`, never stored and never logged.
-- **Widevine device.** `WIDEVINE_DEVICE` is read locally. Only its client ID (a device certificate) is sent, inside the license request to `play.itunes.apple.com`; the RSA private key stays on the machine and only signs that request.
+- **Widevine device.** By default the public test device built into the binary is used. If you set `WIDEVINE_DEVICE`, that file is read locally instead. Only the device's client ID (a certificate) is sent, inside the license request to `play.itunes.apple.com`; the RSA private key stays on the machine and only signs that request.
 - **Logs.** No token, key, password or challenge is logged, with or without `--verbose`.
 - **External programs.** `mp4decrypt` for decryption and, for MP3 output, `ffmpeg` on a local file with `-protocol_whitelist file`. Nothing else is executed.
 - **Network hosts.** `music.apple.com` (public catalog pages), `amp-api.music.apple.com` (catalog and account API), `play.itunes.apple.com` (license exchange), `idmsa.apple.com` and `authorize.music.apple.com` (sign-in), plus the media URLs Apple's API returns (`*.itunes.apple.com` and similar Apple domains).
-- **Test device.** `downloadlib/testdata/default.wvd` is the public Android L3 dump that [gamdl](https://github.com/glomatico/gamdl) ships as its default device (dumped from an Android Studio virtual device). It is not tied to any Apple ID or to this project; for real use point `WIDEVINE_DEVICE` at your own device.
+- **Test device.** `downloadlib/testdata/default.wvd` is the public Android L3 dump that [gamdl](https://github.com/glomatico/gamdl) ships as its default device (dumped from an Android Studio virtual device). It is embedded in the binary and used when `WIDEVINE_DEVICE` is unset; it is not tied to any Apple ID or to this project.
 
 Found a security problem? Please report it privately as described in [SECURITY.md](SECURITY.md).
 
 ## Widevine device
 
-Audio is encrypted as Widevine L3. A `.wvd` file is a client ID plus an RSA private key lifted from an Android Widevine L3 CDM (the pywidevine format). It is not tied to an Apple ID: one device works for every account. `downloadlib.LoadDevice` and `downloadlib.ParseDevice` read both the `WVD` container format and the older protobuf form.
+Audio is encrypted as Widevine L3. A `.wvd` file is a client ID plus an RSA private key lifted from an Android Widevine L3 CDM (the pywidevine format). It is not tied to an Apple ID: one device works for every account.
 
-Ways to get one:
+**You normally do not need one.** A public Android L3 test device (`downloadlib/testdata/default.wvd`, the one [gamdl](https://github.com/glomatico/gamdl) ships) is embedded in the binary and used automatically. To use a different device, point `WIDEVINE_DEVICE` at your own `.wvd` file; nothing else changes. `downloadlib.DefaultDevice`, `LoadDevice` and `ParseDevice` read both the `WVD` container format and the older protobuf form.
 
-1. Dump it from an Android emulator: create an AVD with a Google APIs or Google Play image, install a Widevine dumper APK, run it and `adb pull` the resulting `device.wvd`.
-2. Do the same on an Android phone with USB debugging.
-3. Use a publicly posted dump for testing (the bundled `downloadlib/testdata/default.wvd` is one; see [Privacy and security](#privacy-and-security)). Widely used client IDs can get throttled.
+If you want to dump your own:
+
+1. From an Android emulator: create an AVD with a Google APIs or Google Play image, install a Widevine dumper APK, run it and `adb pull` the resulting `device.wvd`.
+2. Or from an Android phone with USB debugging on.
+3. Or use a publicly posted dump; widely used client IDs can get throttled.
 
 On macOS an iPhone cannot produce one: iOS uses FairPlay, not Widevine.
 
@@ -202,7 +198,7 @@ go install github.com/636f6e6e6f72/appledl/cmd/musicdl@latest   # or: make build
 ./musicdl -f urls.txt --delay 2s        # one URL per line; "-" reads stdin
 ```
 
-Any login (`appledl login` or `musicdl login`) is shared: both read and write `~/Library/Application Support/appledl/session.json`, and both honor `APPLE_MEDIA_USER_TOKEN` and `WIDEVINE_DEVICE`. `musicdl --help` lists every flag.
+Any login (`appledl login` or `musicdl login`) is shared: both read and write `~/Library/Application Support/appledl/session.json`, and both honor `APPLE_MEDIA_USER_TOKEN` and (optionally) `WIDEVINE_DEVICE`. `musicdl --help` lists every flag.
 
 ## Library
 
@@ -220,7 +216,8 @@ sess, err := downloadlib.NewSession(ctx, os.Getenv("APPLE_MEDIA_USER_TOKEN"))
 if err != nil {
     return err
 }
-dev, err := downloadlib.LoadDevice(os.Getenv("WIDEVINE_DEVICE"))
+// Built-in public test device; LoadDevice(path) uses your own .wvd instead.
+dev, err := downloadlib.DefaultDevice()
 if err != nil {
     return err
 }
@@ -237,7 +234,7 @@ Main entry points:
 
 - Sessions: `NewSession(ctx, mediaUserToken)`, `Login(ctx, email, password, codeFn)` (Apple ID password + two-factor flow), `BrowserLogin(ctx)` (browser sign-in), `LoadSession(path)` / `SaveSession(path, sess)` / `DefaultSessionPath()`, `(*Session).Account(ctx)`.
 - Catalog: `Lookup` (one song), `LookupAlbum` (all tracks of an album), `ParsePageURL`.
-- Downloads: `(*Session).Download`, `DownloadTo`, `DownloadSong`; `LoadDevice` / `ParseDevice`; `ErrNoHLS`, `ErrNoWidevineKey`.
+- Downloads: `(*Session).Download`, `DownloadTo`, `DownloadSong`; `DefaultDevice` (built-in Widevine device), `LoadDevice` / `ParseDevice` (your own `.wvd`); `ErrNoHLS`, `ErrNoWidevineKey`.
 - Parsers: `ParseMasterPlaylist`, `ParseMediaPlaylist`, `ParsePSSH`, `ParseLicenseResponse`, `BuildLicenseRequest`.
 
 A `Session` is safe to share between goroutines, so one session can serve several download workers.

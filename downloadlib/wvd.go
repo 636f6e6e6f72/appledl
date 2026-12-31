@@ -3,11 +3,19 @@ package downloadlib
 import (
 	"crypto/rsa"
 	"crypto/x509"
+	_ "embed"
 	"encoding/binary"
 	"errors"
 	"fmt"
 	"os"
 )
+
+// defaultDeviceWVD is a public Android Widevine L3 device dump (the one the
+// gamdl project ships as its default device). It is not tied to any Apple ID
+// or to this project. The CLIs use it when WIDEVINE_DEVICE is not set.
+//
+//go:embed testdata/default.wvd
+var defaultDeviceWVD []byte
 
 // Widevine L3 device types as stored in a pywidevine .wvd file.
 const (
@@ -26,6 +34,16 @@ type Device struct {
 	Type byte
 	// SecurityLevel is 3 for an L3 device.
 	SecurityLevel byte
+}
+
+// DefaultDevice returns the built-in Widevine L3 device so downloads work
+// without a device file. LoadDevice or ParseDevice supply a different one.
+func DefaultDevice() (*Device, error) {
+	dev, err := ParseDevice(defaultDeviceWVD)
+	if err != nil {
+		return nil, fmt.Errorf("parse built-in widevine device: %w", err)
+	}
+	return dev, nil
 }
 
 // LoadDevice reads a pywidevine .wvd device file.

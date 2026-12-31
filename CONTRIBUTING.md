@@ -9,7 +9,7 @@ git clone https://github.com/636f6e6e6f72/appledl && cd appledl
 make check      # gofmt, go vet, go test, go test -race, go build
 ```
 
-`make check` needs nothing but Go 1.24+. Tests that need `ffmpeg` or `ffprobe` skip themselves when the tools are missing. Manual downloads need what the [README](README.md#requirements) lists; `downloadlib/testdata/default.wvd` works as `WIDEVINE_DEVICE` for a quick check.
+`make check` needs nothing but Go 1.24+. Tests that need `ffmpeg` or `ffprobe` skip themselves when the tools are missing. Manual downloads need what the [README](README.md#requirements) lists; no Widevine device file is required because a public test device is built in (`WIDEVINE_DEVICE` overrides it).
 
 ## Live tests
 

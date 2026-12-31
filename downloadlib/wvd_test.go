@@ -48,6 +48,26 @@ func TestLoadDeviceRealWVD(t *testing.T) {
 	}
 }
 
+// TestDefaultDevice checks the device embedded in the binary, which the CLIs
+// use when WIDEVINE_DEVICE is not set.
+func TestDefaultDevice(t *testing.T) {
+	dev, err := DefaultDevice()
+	if err != nil {
+		t.Fatalf("DefaultDevice: %v", err)
+	}
+	if dev.Type != DeviceTypeAndroid || dev.SecurityLevel != 3 {
+		t.Errorf("Type/SecurityLevel = %d/%d, want ANDROID/3", dev.Type, dev.SecurityLevel)
+	}
+	if dev.PrivateKey == nil || dev.PrivateKey.N.BitLen() != 2048 || len(dev.ClientID) < 1000 {
+		t.Errorf("device looks incomplete: key=%v clientID=%d bytes", dev.PrivateKey != nil, len(dev.ClientID))
+	}
+	// Each call returns an independent device.
+	other, err := DefaultDevice()
+	if err != nil || other == dev || other.PrivateKey == dev.PrivateKey {
+		t.Errorf("DefaultDevice should return a fresh device each call (err %v)", err)
+	}
+}
+
 // makeTestWVD builds a v1 or v2 .wvd container around a fresh RSA key.
 func makeTestWVD(t *testing.T, version byte, deviceType byte, level byte, pkcs8 bool) ([]byte, *rsa.PrivateKey, []byte) {
 	t.Helper()

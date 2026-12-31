@@ -3,6 +3,7 @@ package downloader
 import (
 	"context"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"testing"
 
@@ -51,12 +52,36 @@ func TestAppleSessionUnauthenticated(t *testing.T) {
 	require.ErrorContains(t, err, "appledl login")
 }
 
-func TestOpenAppleNeedsEnvironment(t *testing.T) {
+func TestWidevineDevice(t *testing.T) {
+	// Without WIDEVINE_DEVICE the built-in public device is used.
 	t.Setenv(envWidevineDevice, "")
-	_, err := OpenApple(t.Context(), nil, t.TempDir(), "")
+	dev, err := widevineDevice()
+	require.NoError(t, err)
+	require.NotNil(t, dev.PrivateKey)
+	require.NotEmpty(t, dev.ClientID)
+	require.Equal(t, "built-in default", deviceSource())
+
+	// A path in WIDEVINE_DEVICE overrides it.
+	path := filepath.Join(t.TempDir(), "own.wvd")
+	raw, err := os.ReadFile("../../downloadlib/testdata/default.wvd")
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(path, raw, 0o600))
+	t.Setenv(envWidevineDevice, path)
+	dev, err = widevineDevice()
+	require.NoError(t, err)
+	require.NotNil(t, dev.PrivateKey)
+	require.Equal(t, path, deviceSource())
+
+	// A missing or broken file is reported with its variable name.
+	t.Setenv(envWidevineDevice, filepath.Join(t.TempDir(), "missing.wvd"))
+	_, err = widevineDevice()
 	require.ErrorContains(t, err, envWidevineDevice)
 
-	t.Setenv(envWidevineDevice, filepath.Join(t.TempDir(), "missing.wvd"))
-	_, err = OpenApple(t.Context(), nil, t.TempDir(), "")
-	require.ErrorContains(t, err, "widevine device")
+	// With a device available, OpenApple gets as far as checking the session.
+	if _, err := exec.LookPath("mp4decrypt"); err == nil {
+		t.Setenv(envWidevineDevice, "")
+		t.Setenv(envMediaUserToken, "")
+		_, err = OpenApple(t.Context(), nil, t.TempDir(), filepath.Join(t.TempDir(), "missing-session.json"))
+		require.ErrorIs(t, err, ErrUnauthenticated)
+	}
 }

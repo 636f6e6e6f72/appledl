@@ -36,6 +36,10 @@ Run "appledl <url>" to download. If no Apple Music session is saved it prints
 "unauthenticated" and asks you to run "appledl login", which opens your browser
 once to sign in and saves the session for later downloads.
 
+Environment:
+  APPLE_MEDIA_USER_TOKEN  Apple Music token to use instead of the saved session
+  WIDEVINE_DEVICE         own Widevine .wvd device file; a public test device is built in
+
 Flags:`
 
 func main() { os.Exit(start()) }
