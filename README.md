@@ -14,7 +14,7 @@ Download Apple Music songs, albums and playlists as full-length audio (`.m4a`, o
 
 ## Install
 
-With Go 1.24 or newer (once the repository is pushed to GitHub at this path):
+With Go 1.24 or newer:
 
 ```sh
 go install github.com/636f6e6e6f72/appledl@latest              # appledl
