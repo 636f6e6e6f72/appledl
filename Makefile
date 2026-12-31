@@ -1,6 +1,8 @@
-.PHONY: build check
+.PHONY: build musicdl check
 build:
 	go build -o appledl .
+
+musicdl:
 	go build -o musicdl ./cmd/musicdl
 
 check:

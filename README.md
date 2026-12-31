@@ -25,7 +25,7 @@ Or build from a clone:
 
 ```sh
 git clone https://github.com/636f6e6e6f72/appledl && cd appledl
-make build            # builds ./appledl and ./musicdl
+make build            # builds ./appledl
 ```
 
 The example below assumes you are in the repository directory after `make build` (an installed `appledl` works the same from anywhere).
@@ -191,7 +191,7 @@ No Python or other external tool is used; the only external binaries are `mp4dec
 `cmd/musicdl` is a second, flag-driven CLI built from the same module, library and session file. It takes URLs as arguments or from files, pauses between tracks, and can sign in with an Apple ID and password instead of a browser:
 
 ```sh
-go install github.com/636f6e6e6f72/appledl/cmd/musicdl@latest   # or: make build (builds both)
+go install github.com/636f6e6e6f72/appledl/cmd/musicdl@latest   # or from a clone: make musicdl
 
 ./musicdl login --no-browser            # Apple ID + password + two-factor code in the terminal
 ./musicdl -o ./music "https://music.apple.com/us/album/man-i-need/1817609404?i=1817609509"
