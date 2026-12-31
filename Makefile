@@ -1,9 +1,6 @@
-.PHONY: build musicdl check
+.PHONY: build check
 build:
 	go build -o appledl .
-
-musicdl:
-	go build -o musicdl ./cmd/musicdl
 
 check:
 	go fmt ./...

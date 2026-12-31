@@ -59,7 +59,7 @@ func (s *Session) DownloadSong(ctx context.Context, song *Song, destPath string)
 		return "", err
 	}
 
-	tmpDir, err := os.MkdirTemp("", "musicdl-")
+	tmpDir, err := os.MkdirTemp("", "appledl-")
 	if err != nil {
 		return "", fmt.Errorf("download: temp dir: %w", err)
 	}

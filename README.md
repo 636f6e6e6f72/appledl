@@ -2,7 +2,7 @@
 
 Download Apple Music songs, albums and playlists as full-length audio (`.m4a`, or MP3 with `--output-format mp3`).
 
-`appledl` is a Go CLI (with a small sibling command, `musicdl`). It resolves public `music.apple.com` links, signs in to your own Apple Music subscription through the browser, and writes one audio file per track. The downloader is also a reusable Go package, [`github.com/636f6e6e6f72/appledl/downloadlib`](downloadlib).
+`appledl` is a Go CLI. It resolves public `music.apple.com` links, signs in to your own Apple Music subscription through the browser, and writes one audio file per track. The downloader is also a reusable Go package, [`github.com/636f6e6e6f72/appledl/downloadlib`](downloadlib).
 
 ## Requirements
 
@@ -17,8 +17,7 @@ Download Apple Music songs, albums and playlists as full-length audio (`.m4a`, o
 With Go 1.24 or newer:
 
 ```sh
-go install github.com/636f6e6e6f72/appledl@latest              # appledl
-go install github.com/636f6e6e6f72/appledl/cmd/musicdl@latest   # optional: musicdl
+go install github.com/636f6e6e6f72/appledl@latest
 ```
 
 Or build from a clone:
@@ -150,12 +149,11 @@ Diagnostics use [zap](https://github.com/uber-go/zap) on stderr:
 
 `appledl` talks only to Apple and stores only what it needs to download. There is no telemetry, analytics, update check or third-party service.
 
-- **Where the Apple Music token goes.** The `media-user-token` (from `appledl login`, `musicdl login` or `APPLE_MEDIA_USER_TOKEN`) is sent only to `amp-api.music.apple.com` and `play.itunes.apple.com` as request headers.
-- **What is stored on disk.** `appledl login` and `musicdl login` write the token to `~/Library/Application Support/appledl/session.json` with mode `0600` (directory `0700`); `--session PATH` puts it elsewhere. Nothing is written into the repository or the output folder except the audio files. Delete that file to sign out.
+- **Where the Apple Music token goes.** The `media-user-token` (from `appledl login` or `APPLE_MEDIA_USER_TOKEN`) is sent only to `amp-api.music.apple.com` and `play.itunes.apple.com` as request headers.
+- **What is stored on disk.** `appledl login` writes the token to `~/Library/Application Support/appledl/session.json` with mode `0600` (directory `0700`); `--session PATH` puts it elsewhere. Nothing is written into the repository or the output folder except the audio files. Delete that file to sign out.
 - **Browser sign-in.** `appledl login` runs a small web server bound to `127.0.0.1` on a random port, alive only while you sign in. The browser visits Apple's real sign-in pages (`authorize.music.apple.com` → `activate.apple.com` → `idmsa.apple.com`); Apple redirects back with the token in the URL fragment, and the local page posts it to the local server. No password ever passes through `appledl`.
-- **Apple ID password.** Only `musicdl login --no-browser` (or `APPLE_ID` / `APPLE_PASSWORD` in the environment) uses one. It is posted once to `idmsa.apple.com`, never stored and never logged.
 - **Widevine device.** By default the public test device built into the binary is used. If you set `WIDEVINE_DEVICE`, that file is read locally instead. Only the device's client ID (a certificate) is sent, inside the license request to `play.itunes.apple.com`; the RSA private key stays on the machine and only signs that request.
-- **Logs.** No token, key, password or challenge is logged, with or without `--verbose`.
+- **Logs.** No token, key or challenge is logged, with or without `--verbose`.
 - **External programs.** `mp4decrypt` for decryption and, for MP3 output, `ffmpeg` on a local file with `-protocol_whitelist file`. Nothing else is executed.
 - **Network hosts.** `music.apple.com` (public catalog pages), `amp-api.music.apple.com` (catalog and account API), `play.itunes.apple.com` (license exchange), `idmsa.apple.com` and `authorize.music.apple.com` (sign-in), plus the media URLs Apple's API returns (`*.itunes.apple.com` and similar Apple domains).
 - **Test device.** `downloadlib/testdata/default.wvd` is the public Android L3 dump that [gamdl](https://github.com/glomatico/gamdl) ships as its default device (dumped from an Android Studio virtual device). It is embedded in the binary and used when `WIDEVINE_DEVICE` is unset; it is not tied to any Apple ID or to this project.
@@ -185,20 +183,6 @@ On macOS an iPhone cannot produce one: iOS uses FairPlay, not Widevine.
 5. With `--output-format mp3`, `ffmpeg` converts the `.m4a` to a 320 kbps MP3 (metadata copied, original removed).
 
 No Python or other external tool is used; the only external binaries are `mp4decrypt` and, for MP3, `ffmpeg`.
-
-## musicdl command
-
-`cmd/musicdl` is a second, flag-driven CLI built from the same module, library and session file. It takes URLs as arguments or from files, pauses between tracks, and can sign in with an Apple ID and password instead of a browser:
-
-```sh
-go install github.com/636f6e6e6f72/appledl/cmd/musicdl@latest   # or from a clone: make musicdl
-
-./musicdl login --no-browser            # Apple ID + password + two-factor code in the terminal
-./musicdl -o ./music "https://music.apple.com/us/album/man-i-need/1817609404?i=1817609509"
-./musicdl -f urls.txt --delay 2s        # one URL per line; "-" reads stdin
-```
-
-Any login (`appledl login` or `musicdl login`) is shared: both read and write `~/Library/Application Support/appledl/session.json`, and both honor `APPLE_MEDIA_USER_TOKEN` and (optionally) `WIDEVINE_DEVICE`. `musicdl --help` lists every flag.
 
 ## Library
 
